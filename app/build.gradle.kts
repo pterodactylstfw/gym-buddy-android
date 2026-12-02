@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.corecoders.gymbuddy"
+    namespace = "com.pterodactylstfw.gymbuddy"
     compileSdk {
         version = release(36) {
             minorApiLevel = 1
@@ -14,7 +14,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.corecoders.gymbuddy"
+        applicationId = "com.pterodactylstfw.gymbuddy"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
@@ -24,12 +24,6 @@ android {
     }
 
     signingConfigs {
-        create("debugShared") {
-            storeFile = file("keystore/debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
-        }
         // Cheia de upload NU sta in git: valorile vin din ~/.gradle/gradle.properties
         // (sau din variabilele de mediu ORG_GRADLE_PROJECT_GYMBUDDY_*). Vezi README > Release build.
         val releaseStoreFile = providers.gradleProperty("GYMBUDDY_STORE_FILE").orNull
@@ -44,9 +38,6 @@ android {
     }
 
     buildTypes {
-        debug {
-            signingConfig = signingConfigs.getByName("debugShared")
-        }
         release {
             // null cand cheia lipseste: bundleRelease produce atunci un AAB nesemnat, nu esueaza
             signingConfig = signingConfigs.findByName("release")

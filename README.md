@@ -65,7 +65,7 @@ graph TD
 ## 📂 Codebase Directory Structure
 
 ```text
-app/src/main/java/com/corecoders/gymbuddy/
+app/src/main/java/com/pterodactylstfw/gymbuddy/
 │
 ├── data/                      # Data Layer (Database, Entities, Repositories)
 │   ├── dao/                   # Room Data Access Objects (WorkoutDao, RoutineDao)
@@ -114,7 +114,7 @@ Follow these steps to run the Gym Buddy project locally in Android Studio:
 
 2. **Configure Firebase:**
    * Go to the [Firebase Console](https://console.firebase.google.com/) and create a new project.
-   * Add an Android App to the project using package name `com.corecoders.gymbuddy`.
+   * Add an Android App to the project using package name `com.pterodactylstfw.gymbuddy`.
    * Download the `google-services.json` file.
    * Move the `google-services.json` file into the `/app` directory of this project.
 
