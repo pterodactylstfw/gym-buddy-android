@@ -61,6 +61,10 @@ class ActiveWorkoutViewModel(
     private val _previousSets = MutableStateFlow<Map<String, List<WorkoutSet>>>(emptyMap())
     val previousSets = _previousSets.asStateFlow()
 
+    // recordul (kg) de dinainte de antrenamentul curent, pe exercitiu
+    private val _bestWeights = MutableStateFlow<Map<String, Double>>(emptyMap())
+    val bestWeights = _bestWeights.asStateFlow()
+
     init {
         startTimer()
     }
@@ -115,6 +119,11 @@ class ActiveWorkoutViewModel(
                 val currentMap = _previousSets.value.toMutableMap()
                 currentMap[exerciseId] = sets
                 _previousSets.value = currentMap
+
+                val userId = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: ""
+                workoutDao.getBestWeight(exerciseId, userId)?.let { best ->
+                    _bestWeights.value = _bestWeights.value + (exerciseId to best)
+                }
             } catch (e: Exception) {
                 // ignore
             }
@@ -289,6 +298,16 @@ class ActiveWorkoutViewModel(
             stopTimer()
             stopRestTimer()
             onFinished(workoutId)
+
+            // publicam recordurile actualizate pentru comparatia cu prietenii (nu blocheaza ecranul)
+            try {
+                val bests = _activeExercises.value.map { it.exercise.id }.distinct().mapNotNull { id ->
+                    workoutDao.getBestWeight(id, userId)?.let { id to it }
+                }.toMap()
+                com.pterodactylstfw.gymbuddy.data.SocialRepository().saveBests(bests)
+            } catch (e: Exception) {
+                android.util.Log.e("ActiveWorkoutViewModel", "Could not publish personal bests", e)
+            }
         }
     }
 

@@ -1,5 +1,6 @@
 package com.pterodactylstfw.gymbuddy.screens
 
+import com.pterodactylstfw.gymbuddy.ui.theme.SpaceGrotesk
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -110,7 +111,8 @@ fun OtherUserProfileScreen(
                                     text = user.name.take(1).uppercase(),
                                     style = MaterialTheme.typography.headlineLarge,
                                     color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Black
+                                    fontWeight = FontWeight.Black,
+                                    fontFamily = SpaceGrotesk
                                 )
                             }
                         }

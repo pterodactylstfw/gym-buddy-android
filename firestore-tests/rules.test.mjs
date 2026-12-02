@@ -30,6 +30,12 @@ await t('alice cannot rename post', no(updateDoc(doc(A, 'posts/p1'), { workoutNa
 await t('alice comments', ok(setDoc(doc(A, 'posts/p1/comments/c1'), { userId: 'alice', text: 'nice' })));
 await t('comment counter', ok(updateDoc(doc(A, 'posts/p1'), { comments: 1 })));
 await t('alice cannot delete bob post', no(deleteDoc(doc(A, 'posts/p1'))));
+await t('bob saves a best', ok(setDoc(doc(B, 'users/bob/bests/Barbell_Squat'), { weight: 120, date: 1 })));
+await t('alice reads bob best', ok(getDoc(doc(A, 'users/bob/bests/Barbell_Squat'))));
+await t('alice cannot write bob best', no(setDoc(doc(A, 'users/bob/bests/Barbell_Squat'), { weight: 999, date: 1 })));
+await t('best rejects extra fields', no(setDoc(doc(B, 'users/bob/bests/Barbell_Squat'), { weight: 120, date: 1, email: 'x' })));
+await t('anon cannot read best', no(getDoc(doc(anon, 'users/bob/bests/Barbell_Squat'))));
+await t('bob deletes best', ok(deleteDoc(doc(B, 'users/bob/bests/Barbell_Squat'))));
 // bob deletes account: removes himself from alice.friends, deletes own docs
 await t('bob removes self from alice friends', ok(updateDoc(doc(B, 'users/alice'), { friends: [] })));
 await t('bob deletes post', ok(deleteDoc(doc(B, 'posts/p1'))));

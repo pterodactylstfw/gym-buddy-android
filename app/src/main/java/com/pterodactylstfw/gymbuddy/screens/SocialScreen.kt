@@ -1,5 +1,10 @@
 package com.pterodactylstfw.gymbuddy.screens
 
+import com.pterodactylstfw.gymbuddy.ui.theme.EmberGradient
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.ui.text.style.TextAlign
+import com.pterodactylstfw.gymbuddy.ui.theme.SpaceGrotesk
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -46,18 +51,23 @@ fun SocialScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Feed", fontWeight = FontWeight.ExtraBold) },
-                actions = {
-                    IconButton(onClick = { navController.navigate("find_friends") }) {
-                        Icon(Icons.Default.PersonAdd, contentDescription = "Add Friends", tint = MaterialTheme.colorScheme.primary)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.onBackground
-                )
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 24.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Friends", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
+                    Text("What your crew lifted", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
+                }
+                IconButton(
+                    onClick = { navController.navigate("find_friends") },
+                    modifier = Modifier.clip(CircleShape).background(EmberGradient)
+                ) {
+                    Icon(Icons.Default.PersonAdd, contentDescription = "Add Friends", tint = Color.White)
+                }
+            }
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
@@ -67,12 +77,32 @@ fun SocialScreen(
             }
         } else if (feedPosts.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Default.Group, contentDescription = null, modifier = Modifier.size(64.dp), tint = MaterialTheme.colorScheme.secondary)
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text("No posts yet.", color = MaterialTheme.colorScheme.secondary)
-                    TextButton(onClick = { navController.navigate("find_friends") }) {
-                        Text("Find friends to see their workouts!")
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.padding(horizontal = 40.dp)
+                ) {
+                    Box(
+                        modifier = Modifier.size(88.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Group, contentDescription = null, modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
+                    }
+                    Spacer(modifier = Modifier.height(20.dp))
+                    Text("Your feed is quiet", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        "Add friends to see their workouts and cheer their PRs.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.secondary,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(24.dp))
+                    Button(
+                        onClick = { navController.navigate("find_friends") },
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 28.dp, vertical = 14.dp)
+                    ) {
+                        Text("Find friends", style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
@@ -116,9 +146,8 @@ fun SocialActivityCard(
     val hasClapped = post.clappedBy.contains(currentUserId)
 
     Card(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.5.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -127,12 +156,15 @@ fun SocialActivityCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
                     .clickable { onUserClick() }
             ) {
                 val avatarModel = remember(post.userAvatar) { getAvatarModel(post.userAvatar) }
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(44.dp)
+                        .border(2.dp, EmberGradient, CircleShape)
+                        .padding(3.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center
@@ -151,69 +183,79 @@ fun SocialActivityCard(
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
-                    Text(post.username, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
-                    Text(timeAgo, fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary)
+                    Text(post.username, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Text(timeAgo, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            // Workout content
-            Text(
-                text = post.workoutName,
-                fontWeight = FontWeight.Black,
-                fontSize = 18.sp,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = post.stats,
-                fontSize = 14.sp,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
+            // Workout: bloc cu gradient, ca un card de share
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(EmberGradient)
+                    .padding(18.dp)
+            ) {
+                Text(
+                    text = post.workoutName,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = Color.White
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    post.stats.split(" • ").filter { it.isNotBlank() }.forEach { part ->
+                        Text(
+                            text = part,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Color.White,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.2f))
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
 
             // Exercises snippet
             if (post.exercises.isNotEmpty()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.background.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
-                        .padding(12.dp)
-                ) {
-                    post.exercises.forEach { exercise ->
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
-                            Icon(
-                                imageVector = Icons.Default.Check, 
-                                contentDescription = null, 
-                                modifier = Modifier.size(14.dp), 
-                                tint = MaterialTheme.colorScheme.secondary
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(exercise, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(modifier = Modifier.height(12.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    post.exercises.take(5).forEach { exercise ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(exercise, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
+                    if (post.exercises.size > 5) {
+                        Text(
+                            "+${post.exercises.size - 5} more",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.padding(start = 16.dp)
+                        )
+                    }
                 }
-                Spacer(modifier = Modifier.height(16.dp))
             }
+
+            Spacer(modifier = Modifier.height(14.dp))
 
             // Interaction bar
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Start,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 InteractionButton(
-                    icon = Icons.Default.ThumbUp, 
-                    count = "${post.claps}", 
+                    icon = Icons.Default.LocalFireDepartment,
+                    count = "${post.claps}",
                     isActive = hasClapped,
                     onClick = onClapClick
                 )
-                Spacer(modifier = Modifier.width(24.dp))
                 InteractionButton(
-                    icon = Icons.Outlined.ChatBubbleOutline, 
+                    icon = Icons.Outlined.ChatBubbleOutline,
                     count = "${post.comments}",
                     isActive = false,
                     onClick = onCommentsClick
@@ -227,10 +269,12 @@ fun SocialActivityCard(
 fun InteractionButton(icon: ImageVector, count: String, isActive: Boolean, onClick: () -> Unit) {
     val color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
     Row(
-        verticalAlignment = Alignment.CenterVertically, 
+        verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
+            .clip(CircleShape)
+            .background(if (isActive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable { onClick() }
-            .padding(4.dp)
+            .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
         Icon(
             imageVector = icon, 

@@ -5,6 +5,13 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.pterodactylstfw.gymbuddy.data.Exercise
 import com.pterodactylstfw.gymbuddy.data.dao.ExerciseDao
+import com.pterodactylstfw.gymbuddy.data.dao.WorkoutDao
+import com.pterodactylstfw.gymbuddy.data.AuthManager
+import com.pterodactylstfw.gymbuddy.data.ExerciseGroups
+import com.pterodactylstfw.gymbuddy.data.UserPreferences
+import com.pterodactylstfw.gymbuddy.data.SocialRepository
+import kotlinx.coroutines.withContext
+import com.pterodactylstfw.gymbuddy.data.dao.ProgressPoint
 import android.content.Context
 import android.util.Log
 import com.pterodactylstfw.gymbuddy.data.ExerciseCatalog
@@ -12,7 +19,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
-class ExerciseViewModel(private val exerciseDao: ExerciseDao, private val appContext: Context) : ViewModel() {
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+class ExerciseViewModel(
+    private val exerciseDao: ExerciseDao,
+    private val workoutDao: WorkoutDao,
+    private val appContext: Context
+) : ViewModel() {
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery = _searchQuery.asStateFlow()
@@ -27,32 +39,42 @@ class ExerciseViewModel(private val exerciseDao: ExerciseDao, private val appCon
     private val localExercises: Flow<List<Exercise>> = exerciseDao.getAllExercises()
 
     // Combinam datele locale cu filtrele UI
+    val isMetric: StateFlow<Boolean> = UserPreferences(appContext).unitSystemMetricFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    fun progressFor(exerciseId: String): Flow<List<ProgressPoint>> = AuthManager.currentUserIdFlow()
+        .flatMapLatest { workoutDao.getProgress(exerciseId, it, System.currentTimeMillis() - 90L * 24 * 60 * 60 * 1000) }
+
+    data class BoardEntry(val name: String, val weightKg: Double, val isYou: Boolean)
+
+    /** Tu + prietenii pe care ii urmaresti, dupa cea mai mare greutate la exercitiu. */
+    suspend fun leaderboard(exerciseId: String): List<BoardEntry> = withContext(Dispatchers.IO) {
+        val social = SocialRepository()
+        val uid = social.getCurrentUserId() ?: return@withContext emptyList()
+        val mine = workoutDao.getBestWeight(exerciseId, uid)
+        // publicam si recordurile din antrenamentele vechi, de dinainte de aceasta functie
+        mine?.let { social.saveBests(mapOf(exerciseId to it)) }
+        val friends = social.getFriendsBests(exerciseId).map { (p, w) -> BoardEntry(p.name.ifBlank { p.username }, w, false) }
+        (friends + listOfNotNull(mine?.let { BoardEntry("You", it, true) })).sortedByDescending { it.weightKg }
+    }
+
+    // exercitiul -> in cate antrenamente l-a facut userul curent
+    private val usage: Flow<Map<String, Int>> = AuthManager.currentUserIdFlow()
+        .flatMapLatest { workoutDao.getExerciseUsage(it) }
+        .map { list -> list.associate { it.exerciseId to it.sessions } }
+
     val exercises: StateFlow<List<Exercise>> = combine(
         _searchQuery,
         localExercises,
-        _selectedCategory
-    ) { text, all, category ->
+        _selectedCategory,
+        usage
+    ) { text, all, category, used ->
         var filtered = all
 
         // Filtrare dupa categorie
         if (!category.isNullOrBlank() && category != "All") {
-            filtered = filtered.filter { exercise ->
-                val searchStr = category.lowercase()
-                val bodyPart = exercise.bodyPart.lowercase()
-                val target = exercise.targetMuscle.lowercase()
-                val name = exercise.name.lowercase()
-
-                when (searchStr) {
-                    "core" -> bodyPart.contains("waist") || bodyPart.contains("core") || name.contains("abs") || target.contains("abs") || name.contains("crunch") || name.contains("plank")
-                    "arms" -> bodyPart.contains("arm") || name.contains("curl") || name.contains("tricep") || name.contains("bicep")
-                    "legs" -> bodyPart.contains("leg") || bodyPart.contains("calv") || bodyPart.contains("thigh") || bodyPart.contains("glute") || name.contains("squat") || name.contains("lunge") || target.contains("quad") || target.contains("hamstring")
-                    "chest" -> bodyPart.contains("chest") || target.contains("pectoral") || name.contains("press") || name.contains("fly") || name.contains("push-up")
-                    "back" -> bodyPart.contains("back") || target.contains("lat") || target.contains("spine") || name.contains("row") || name.contains("pull")
-                    "shoulders" -> bodyPart.contains("shoulder") || target.contains("deltoid") || name.contains("raise")
-                    "cardio" -> bodyPart.contains("cardio") || name.contains("run") || name.contains("jump") || name.contains("step")
-                    else -> bodyPart.contains(searchStr) || target.contains(searchStr) || name.contains(searchStr)
-                }
-            }
+            // bodyPart vine deja normalizat din ExerciseCatalog (Chest, Back, Legs...)
+            filtered = filtered.filter { it.bodyPart.equals(category, ignoreCase = true) }
         }
 
         // Filtrare dupa text
@@ -60,7 +82,7 @@ class ExerciseViewModel(private val exerciseDao: ExerciseDao, private val appCon
             filtered = filtered.filter { it.name.contains(text, ignoreCase = true) }
         }
 
-        filtered
+        sortForLibrary(filtered, used)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     init {
@@ -84,6 +106,36 @@ class ExerciseViewModel(private val exerciseDao: ExerciseDao, private val appCon
         }
     }
 
+    /**
+     * Ordinea din Library: intai ce a facut userul (cel mai des primul), apoi miscarile principale
+     * (ExerciseGroups, in ordinea din lista), apoi restul alfabetic. Variantele unei miscari raman
+     * una langa alta, cu cea folosita cel mai des prima (ea devine poza cardului).
+     */
+    private fun sortForLibrary(list: List<Exercise>, used: Map<String, Int>): List<Exercise> {
+        val groupIndex = ExerciseGroups.all.withIndex().associate { (i, g) -> g.name to i }
+        return list.sortedWith(
+            compareBy<Exercise>(
+                { e ->
+                    val g = ExerciseGroups.groupOf(e.id)
+                    val groupUse = g?.variants?.sumOf { used[it.first] ?: 0 } ?: (used[e.id] ?: 0)
+                    when {
+                        groupUse > 0 -> 0
+                        g != null -> 1
+                        else -> 2
+                    }
+                },
+                { e ->
+                    val g = ExerciseGroups.groupOf(e.id)
+                    -(g?.variants?.sumOf { used[it.first] ?: 0 } ?: (used[e.id] ?: 0))
+                },
+                { e -> ExerciseGroups.groupOf(e.id)?.let { groupIndex[it.name] } ?: Int.MAX_VALUE },
+                { e -> -(used[e.id] ?: 0) },
+                { e -> ExerciseGroups.groupOf(e.id)?.variants?.indexOfFirst { it.first == e.id } ?: 0 },
+                { e -> e.name }
+            )
+        )
+    }
+
     private fun fetchCategories() {
         _categories.value = listOf("All", "Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Cardio")
     }
@@ -97,11 +149,15 @@ class ExerciseViewModel(private val exerciseDao: ExerciseDao, private val appCon
     }
 }
 
-class ExerciseViewModelFactory(private val exerciseDao: ExerciseDao, private val appContext: Context) : ViewModelProvider.Factory {
+class ExerciseViewModelFactory(
+    private val exerciseDao: ExerciseDao,
+    private val workoutDao: WorkoutDao,
+    private val appContext: Context
+) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(ExerciseViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
-            return ExerciseViewModel(exerciseDao, appContext) as T
+            return ExerciseViewModel(exerciseDao, workoutDao, appContext) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }

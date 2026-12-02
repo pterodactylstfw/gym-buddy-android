@@ -1,5 +1,6 @@
 package com.pterodactylstfw.gymbuddy.screens
 
+import com.pterodactylstfw.gymbuddy.ui.theme.SpaceGrotesk
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -17,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import com.pterodactylstfw.gymbuddy.ui.theme.EmberGradient
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -71,16 +73,14 @@ fun StatsScreen(navController: NavController, workoutViewModel: WorkoutViewModel
             ) {
                 Column {
                     Text(
-                        text = "Performance",
-                        fontSize = 34.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        text = "Progress",
+                        style = MaterialTheme.typography.headlineLarge,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Lift Card Analytics",
-                        fontSize = 16.sp,
-                        color = MaterialTheme.colorScheme.secondary,
-                        fontWeight = FontWeight.Medium
+                        text = "Your training at a glance",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.secondary
                     )
                 }
                 IconButton(onClick = { navController.navigate("settings") }) {
@@ -94,27 +94,64 @@ fun StatsScreen(navController: NavController, workoutViewModel: WorkoutViewModel
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // time filter
-            TimeFilterSelector()
-
-            Spacer(modifier = Modifier.height(24.dp))
-
             // main stats
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                StatCard(
-                    title = "WORKOUTS LOGGED",
-                    value = workoutsCount.toString(),
-                    footer = "Total sessions",
-                    modifier = Modifier.weight(1f)
-                )
-                val goal = if (trainingFrequency > 0) trainingFrequency else 4
-                val weeklyDaysSafe = weeklyDays ?: 0
-                StatCard(
-                    title = "WEEKLY GOAL",
-                    value = if (weeklyDays == null) "--/$goal" else "$weeklyDaysSafe/$goal",
-                    footer = if (weeklyDays == null) "Loading..." else "${(goal - weeklyDaysSafe).coerceAtLeast(0)} more to go → ${((weeklyDaysSafe.toFloat() / goal.toFloat()) * 100).toInt()}%",
-                    modifier = Modifier.weight(1f)
-                )
+            // hero: obiectivul saptamanal ca inel + total antrenamente
+            val goal = if (trainingFrequency > 0) trainingFrequency else 4
+            val weeklyDaysSafe = weeklyDays ?: 0
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(32.dp))
+                    .background(EmberGradient)
+                    .padding(24.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("THIS WEEK", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.8f))
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            if (weeklyDays == null) "--" else "$weeklyDaysSafe",
+                            style = MaterialTheme.typography.displayLarge,
+                            color = Color.White
+                        )
+                        Text(
+                            " / $goal days",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Color.White.copy(alpha = 0.8f),
+                            modifier = Modifier.padding(bottom = 10.dp)
+                        )
+                    }
+                    Text(
+                        text = when {
+                            weeklyDays == null -> "Loading..."
+                            weeklyDaysSafe >= goal -> "Goal hit. Keep the streak alive."
+                            else -> "${goal - weeklyDaysSafe} more to hit your goal"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "$workoutsCount workouts logged in total",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.8f)
+                    )
+                }
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(88.dp)) {
+                    CircularProgressIndicator(
+                        progress = { (weeklyDaysSafe.toFloat() / goal).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxSize(),
+                        color = Color.White,
+                        trackColor = Color.White.copy(alpha = 0.25f),
+                        strokeWidth = 8.dp,
+                        strokeCap = StrokeCap.Round
+                    )
+                    Text(
+                        "${((weeklyDaysSafe.toFloat() / goal) * 100).toInt().coerceAtMost(100)}%",
+                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGrotesk),
+                        color = Color.White
+                    )
+                }
             }
             Spacer(modifier = Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -146,11 +183,9 @@ fun StatsScreen(navController: NavController, workoutViewModel: WorkoutViewModel
 
             // body composition
             Text(
-                text = "BODY COMPOSITION",
-                color = MaterialTheme.colorScheme.secondary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp
+                text = "Body composition",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground
             )
             Spacer(modifier = Modifier.height(12.dp))
             Row(
@@ -237,34 +272,6 @@ fun StatsScreen(navController: NavController, workoutViewModel: WorkoutViewModel
 }
 
 @Composable
-fun TimeFilterSelector() {
-    val options = listOf("1D", "1W", "1M", "3M", "1Y", "All")
-    var selectedOption by remember { mutableStateOf("1M") }
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        options.forEach { option ->
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (option == selectedOption) MaterialTheme.colorScheme.surface else Color.Transparent)
-                    .clickable { selectedOption = option }
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-            ) {
-                Text(
-                    text = option,
-                    color = if (option == selectedOption) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.secondary,
-                    fontWeight = if (option == selectedOption) FontWeight.Bold else FontWeight.Medium,
-                    fontSize = 15.sp
-                )
-            }
-        }
-    }
-}
-
-@Composable
 fun StatCard(
     title: String,
     value: String,
@@ -275,16 +282,16 @@ fun StatCard(
     modifier: Modifier = Modifier
 ) {
     Card(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        modifier = modifier.aspectRatio(0.9f)
+        modifier = modifier
     ) {
         Column(
             modifier = Modifier
-                .padding(16.dp)
-                .fillMaxSize(),
-            verticalArrangement = Arrangement.SpaceBetween
+                .padding(18.dp)
+                .fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -310,8 +317,9 @@ fun StatCard(
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     text = value,
-                    fontSize = 36.sp,
+                    fontSize = 32.sp,
                     fontWeight = FontWeight.ExtraBold,
+                    fontFamily = SpaceGrotesk,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 if (unit.isNotEmpty()) {
@@ -338,11 +346,11 @@ fun StatCard(
 @Composable
 fun BodyCompCard(title: String, value: String, onClick: () -> Unit) {
     Card(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = Modifier
-            .width(110.dp)
+            .width(128.dp)
             .height(110.dp)
             .clickable { onClick() }
     ) {
@@ -370,7 +378,7 @@ fun BodyCompCard(title: String, value: String, onClick: () -> Unit) {
 @Composable
 fun MuscleFocusCard(muscleCounts: List<MuscleSetCount>, modifier: Modifier = Modifier) {
     Card(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = modifier
@@ -408,23 +416,28 @@ fun MuscleBar(name: String, sets: String, progress: Float) {
             Text(text = sets, color = MaterialTheme.colorScheme.secondary, fontSize = 12.sp)
         }
         Spacer(modifier = Modifier.height(4.dp))
-        LinearProgressIndicator(
-            progress = { progress },
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(6.dp)
-                .clip(RoundedCornerShape(3.dp)),
-            color = MaterialTheme.colorScheme.primary,
-            trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
-            strokeCap = StrokeCap.Round
-        )
+                .height(8.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(progress.coerceIn(0f, 1f))
+                    .clip(CircleShape)
+                    .background(EmberGradient)
+            )
+        }
     }
 }
 
 @Composable
 fun AreasToFocusCard(muscleCounts: List<MuscleSetCount>) {
     Card(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = Modifier.fillMaxWidth()

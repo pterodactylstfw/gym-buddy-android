@@ -455,14 +455,16 @@ private fun RulerQuestion(
 }
 
 @Composable
-private fun RulerPicker(
+internal fun RulerPicker(
     range: IntRange,
     value: Int,
     onValueChange: (Int) -> Unit,
     majorEvery: Int,
     midEvery: Int,
     display: (Int) -> String,
-    unit: String
+    unit: String,
+    tickColor: Color = CinematicText,
+    labelColor: Color = CinematicMuted
 ) {
     val tickWidth = 14.dp
     val haptic = LocalHapticFeedback.current
@@ -519,11 +521,11 @@ private fun RulerPicker(
                             Modifier
                                 .width(if (major) 2.dp else 1.dp)
                                 .height(if (major) 40.dp else if (mid) 28.dp else 18.dp)
-                                .background(CinematicText.copy(alpha = if (major) 0.8f else 0.35f))
+                                .background(tickColor.copy(alpha = if (major) 0.8f else 0.35f))
                         )
                         if (major) {
                             Text(
-                                display(v), style = MaterialTheme.typography.labelSmall, color = CinematicMuted,
+                                display(v), style = MaterialTheme.typography.labelSmall, color = labelColor,
                                 softWrap = false, modifier = Modifier.padding(top = 6.dp).requiredWidth(40.dp),
                                 textAlign = TextAlign.Center
                             )

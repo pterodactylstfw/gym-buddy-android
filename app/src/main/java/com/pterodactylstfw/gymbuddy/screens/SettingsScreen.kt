@@ -1,5 +1,6 @@
 package com.pterodactylstfw.gymbuddy.screens
 
+import com.pterodactylstfw.gymbuddy.ui.theme.SpaceGrotesk
 import android.widget.Toast
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.res.stringResource
@@ -94,7 +95,7 @@ fun SettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Settings", fontWeight = FontWeight.ExtraBold) },
+                title = { Text("Settings", fontWeight = FontWeight.ExtraBold, fontFamily = SpaceGrotesk) },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -187,7 +188,7 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("Sign Out", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Black, fontSize = 14.sp, letterSpacing = 1.sp)
+                    Text("Sign Out", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Black, fontFamily = SpaceGrotesk, fontSize = 14.sp, letterSpacing = 1.sp)
                 }
             }
 
@@ -209,7 +210,7 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("DELETE ACCOUNT", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Black, fontSize = 14.sp, letterSpacing = 1.sp)
+                    Text("DELETE ACCOUNT", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Black, fontFamily = SpaceGrotesk, fontSize = 14.sp, letterSpacing = 1.sp)
                 }
             }
 

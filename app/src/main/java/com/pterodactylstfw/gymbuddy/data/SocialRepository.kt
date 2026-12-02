@@ -591,6 +591,37 @@ class SocialRepository {
         }
     }
 
+    /** Salveaza recordurile (kg) ale userului curent, ca prietenii sa se poata compara. */
+    suspend fun saveBests(bests: Map<String, Double>) {
+        val userId = getCurrentUserId() ?: return
+        if (bests.isEmpty()) return
+        try {
+            val batch = firestore.batch()
+            val now = System.currentTimeMillis()
+            bests.forEach { (exerciseId, weight) ->
+                val ref = firestore.collection("users").document(userId).collection("bests").document(exerciseId)
+                batch.set(ref, mapOf("weight" to weight, "date" to now))
+            }
+            batch.commit().await()
+        } catch (e: Exception) {
+            Log.e("SocialRepository", "Error saving personal bests", e)
+        }
+    }
+
+    /** Recordurile prietenilor (pe care ii urmaresc) la un exercitiu, cel mai greu primul. */
+    suspend fun getFriendsBests(exerciseId: String): List<Pair<UserProfile, Double>> {
+        return try {
+            getFollowing().mapNotNull { friend ->
+                val doc = firestore.collection("users").document(friend.userId)
+                    .collection("bests").document(exerciseId).get().await()
+                doc.getDouble("weight")?.let { friend to it }
+            }.sortedByDescending { it.second }
+        } catch (e: Exception) {
+            Log.e("SocialRepository", "Error loading friends bests", e)
+            emptyList()
+        }
+    }
+
     suspend fun deleteUserData(userId: String): Boolean {
         return try {
             val batch = firestore.batch()
@@ -618,6 +649,12 @@ class SocialRepository {
                 val friendsList = doc.get("friends") as? List<*> ?: emptyList<Any>()
                 val updatedFriends = friendsList.filter { it != userId }
                 batch.update(doc.reference, "friends", updatedFriends)
+            }
+
+            // Delete personal bests
+            val bestsResult = firestore.collection("users").document(userId).collection("bests").get().await()
+            for (doc in bestsResult.documents) {
+                batch.delete(doc.reference)
             }
 
             // Delete notifications

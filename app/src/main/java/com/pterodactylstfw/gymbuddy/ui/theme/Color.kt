@@ -30,4 +30,7 @@ val SuccessGreen = Color(0xFF3DD68C)
 val WarningOrange = Gold
 val InfoBlue = Color(0xFF5AA9FF)
 
-val EmberGradient = Brush.linearGradient(listOf(Ember, Coral))
+// gradient mai temperat: portocaliu cald -> caramiziu, fara roz neon
+val EmberSoftStart = Color(0xFFE8794F)
+val EmberSoftEnd = Color(0xFFC4584A)
+val EmberGradient = Brush.linearGradient(listOf(EmberSoftStart, EmberSoftEnd))

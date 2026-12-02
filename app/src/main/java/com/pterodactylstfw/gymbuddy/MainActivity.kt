@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
                     factory = WorkoutViewModelFactory(database.workoutDao())
                 )
                 val exerciseViewModel: ExerciseViewModel = viewModel(
-                    factory = ExerciseViewModelFactory(database.exerciseDao(), applicationContext)
+                    factory = ExerciseViewModelFactory(database.exerciseDao(), database.workoutDao(), applicationContext)
                 )
                 val activeWorkoutViewModel: ActiveWorkoutViewModel = viewModel(
                     factory = ActiveWorkoutViewModelFactory(database.workoutDao(), userPreferences)
@@ -126,6 +126,15 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+                }
+
+                // invitatie: la prima pornire dupa instalare din linkul unui prieten, deschidem profilul lui
+                LaunchedEffect(auth.currentUser, onboardingCompleted) {
+                    val me = auth.currentUser?.uid ?: return@LaunchedEffect
+                    if (onboardingCompleted != true) return@LaunchedEffect
+                    val inviter = com.pterodactylstfw.gymbuddy.utils.Invites.consumeInviter(applicationContext)
+                    // runCatching: graful de navigare poate sa nu fie gata in primul cadru
+                    if (inviter != null && inviter != me) runCatching { navController.navigate("other_user_profile/$inviter") }
                 }
 
                 val startDestination = when {
@@ -323,7 +332,14 @@ class MainActivity : ComponentActivity() {
                         }
 
                         composable("routines") {
-                            RoutinesScreen(navController = navController, viewModel = routinesViewModel)
+                            RoutinesScreen(
+                                navController = navController,
+                                viewModel = routinesViewModel,
+                                onStartRoutine = { routine, exercises ->
+                                    activeWorkoutViewModel.startWorkoutFromRoutine(routine, exercises)
+                                    navController.navigate("active_workout")
+                                }
+                            )
                         }
 
                         composable("routine_details/{routineId}") { backStackEntry ->
@@ -332,6 +348,10 @@ class MainActivity : ComponentActivity() {
                                 routineId = routineId,
                                 viewModel = routinesViewModel,
                                 onAddExercise = { navController.navigate("catalog_selection/$routineId") },
+                                onStart = { routine, exercises ->
+                                    activeWorkoutViewModel.startWorkoutFromRoutine(routine, exercises)
+                                    navController.navigate("active_workout")
+                                },
                                 onBack = { navController.popBackStack() }
                             )
                         }

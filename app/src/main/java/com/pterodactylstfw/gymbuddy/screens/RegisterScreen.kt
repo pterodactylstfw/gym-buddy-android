@@ -1,5 +1,6 @@
 package com.pterodactylstfw.gymbuddy.screens
 
+import com.pterodactylstfw.gymbuddy.ui.theme.SpaceGrotesk
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -206,7 +207,7 @@ fun RegisterScreen(
                 if (isLoading) {
                     CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
                 } else {
-                    Text("Sign Up", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+                    Text("Sign Up", fontWeight = FontWeight.ExtraBold, fontFamily = SpaceGrotesk, fontSize = 18.sp)
                 }
             }
 

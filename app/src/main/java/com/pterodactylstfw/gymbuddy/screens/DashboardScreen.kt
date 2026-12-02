@@ -1,5 +1,7 @@
 package com.pterodactylstfw.gymbuddy.screens
 
+import com.pterodactylstfw.gymbuddy.ui.theme.Coral
+import com.pterodactylstfw.gymbuddy.ui.theme.EmberGradient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -109,8 +111,7 @@ fun DashboardScreen(
                     )
                     Text(
                         text = userName,
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        style = MaterialTheme.typography.headlineLarge,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                 }
@@ -143,7 +144,6 @@ fun DashboardScreen(
             Card(
                 shape = RoundedCornerShape(28.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -181,8 +181,7 @@ fun DashboardScreen(
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(
                                 text = "$weeklyDays",
-                                fontSize = 48.sp,
-                                fontWeight = FontWeight.Black,
+                                style = MaterialTheme.typography.displayMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
@@ -201,15 +200,21 @@ fun DashboardScreen(
                         Spacer(modifier = Modifier.height(24.dp))
                         
                         // Progress Bar
-                        LinearProgressIndicator(
-                            progress = { weeklyDays!! / 7f },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(12.dp)
-                                .clip(CircleShape),
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
-                        )
+                        // 7 segmente, unul pe zi, umplute cu gradient
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            repeat(7) { day ->
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(10.dp)
+                                        .clip(CircleShape)
+                                        .then(
+                                            if (day < weeklyDays!!) Modifier.background(EmberGradient)
+                                            else Modifier.background(MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                                        )
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -220,8 +225,7 @@ fun DashboardScreen(
             if (routines.isNotEmpty()) {
                 Text(
                     text = "Quick Start",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Spacer(modifier = Modifier.height(12.dp))
@@ -242,14 +246,14 @@ fun DashboardScreen(
 
             // ready to train card
             Card(
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                shape = RoundedCornerShape(28.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                 modifier = Modifier.fillMaxWidth().clickable { onStartWorkout() }
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .background(EmberGradient)
                         .padding(24.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -257,7 +261,7 @@ fun DashboardScreen(
                     Column {
                         Text(
                             text = "READY TO TRAIN",
-                            color = MaterialTheme.colorScheme.primary,
+                            color = Color.White.copy(alpha = 0.8f),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.sp
@@ -265,23 +269,22 @@ fun DashboardScreen(
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = "Start New Workout",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = Color.White
                         )
                     }
 
                     Box(
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(56.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary),
+                            .background(Color.White),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.PlayArrow,
                             contentDescription = "Start",
-                            tint = Color.White,
+                            tint = Coral,
                             modifier = Modifier.size(28.dp)
                         )
                     }
@@ -293,8 +296,7 @@ fun DashboardScreen(
             // quick actions
             Text(
                 text = "Quick Actions",
-                fontSize = 22.sp,
-                fontWeight = FontWeight.ExtraBold,
+                style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onBackground
             )
 
@@ -350,7 +352,7 @@ fun DashboardScreen(
 @Composable
 fun RoutineShortcutCard(routine: Routine, onClick: () -> Unit) {
     Card(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         modifier = Modifier
             .width(140.dp)
@@ -384,21 +386,28 @@ fun QuickActionCard(
     onClick: () -> Unit
 ) {
     Card(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         modifier = modifier.clickable { onClick() }
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = title,
-                modifier = Modifier.size(24.dp),
-                tint = MaterialTheme.colorScheme.primary
-            )
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
             Spacer(modifier = Modifier.height(12.dp))
             Text(text = title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
             Text(text = subtitle, color = MaterialTheme.colorScheme.secondary, fontSize = 11.sp)

@@ -52,6 +52,10 @@ class ProfileViewModel(
         initialValue = emptyList()
     )
 
+    val workoutSummaries: StateFlow<Map<Int, com.pterodactylstfw.gymbuddy.data.dao.WorkoutSummary>> = AuthManager.currentUserIdFlow().flatMapLatest { userId ->
+        workoutDao.getWorkoutSummaries(userId).map { list -> list.associateBy { it.workoutId } }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
     val totalWorkouts: StateFlow<Int> = allWorkouts
         .map { it.size }
         .stateIn(

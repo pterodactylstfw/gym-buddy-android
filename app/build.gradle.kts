@@ -90,4 +90,6 @@ dependencies {
     implementation("androidx.credentials:credentials-play-services-auth:1.2.2")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     implementation("com.google.firebase:firebase-firestore")
+    // citeste cine a trimis invitatia (referrer din linkul de Play Store)
+    implementation("com.android.installreferrer:installreferrer:2.2")
 }

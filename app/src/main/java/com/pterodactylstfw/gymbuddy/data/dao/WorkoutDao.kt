@@ -13,8 +13,41 @@ data class MuscleSetCount(
     val setCount: Int
 )
 
+data class ProgressPoint(
+    val date: Long,
+    val weight: Double
+)
+
+data class ExerciseUsage(
+    val exerciseId: String,
+    val sessions: Int
+)
+
+// rezumatul unui antrenament pentru cardurile din istoric
+data class WorkoutSummary(
+    val workoutId: Int,
+    val exercises: Int,
+    val sets: Int,
+    val volume: Double
+)
+
 @Dao
 interface WorkoutDao {
+    @Query("SELECT ws.workoutId AS workoutId, COUNT(DISTINCT ws.exerciseId) AS exercises, SUM(CASE WHEN ws.isCompleted = 1 THEN 1 ELSE 0 END) AS sets, COALESCE(SUM(CASE WHEN ws.isCompleted = 1 THEN ws.weight * ws.reps ELSE 0 END), 0) AS volume FROM workout_sets ws INNER JOIN workouts w ON ws.workoutId = w.id WHERE w.userId = :userId GROUP BY ws.workoutId")
+    fun getWorkoutSummaries(userId: String): Flow<List<WorkoutSummary>>
+
+    // in cate antrenamente a aparut fiecare exercitiu (pentru ordonarea din Library)
+    @Query("SELECT ws.exerciseId AS exerciseId, COUNT(DISTINCT ws.workoutId) AS sessions FROM workout_sets ws INNER JOIN workouts w ON ws.workoutId = w.id WHERE w.userId = :userId GROUP BY ws.exerciseId")
+    fun getExerciseUsage(userId: String): Flow<List<ExerciseUsage>>
+
+    // cea mai mare greutate ridicata vreodata la un exercitiu (PR), optional ignorand un antrenament
+    @Query("SELECT MAX(ws.weight) FROM workout_sets ws INNER JOIN workouts w ON ws.workoutId = w.id WHERE ws.exerciseId = :exerciseId AND ws.isCompleted = 1 AND w.userId = :userId AND w.id != :excludeWorkoutId")
+    suspend fun getBestWeight(exerciseId: String, userId: String, excludeWorkoutId: Int = -1): Double?
+
+    // greutatea maxima pe fiecare antrenament, pentru graficul de progres
+    @Query("SELECT w.date AS date, MAX(ws.weight) AS weight FROM workout_sets ws INNER JOIN workouts w ON ws.workoutId = w.id WHERE ws.exerciseId = :exerciseId AND ws.isCompleted = 1 AND w.userId = :userId AND w.date >= :since GROUP BY w.id ORDER BY w.date ASC")
+    fun getProgress(exerciseId: String, userId: String, since: Long): Flow<List<ProgressPoint>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertWorkout(workout: Workout): Long
 

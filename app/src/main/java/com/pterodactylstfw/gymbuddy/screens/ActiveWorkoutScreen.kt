@@ -1,5 +1,6 @@
 package com.pterodactylstfw.gymbuddy.screens
 
+import com.pterodactylstfw.gymbuddy.ui.theme.SpaceGrotesk
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,6 +18,10 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.ui.draw.clip
+import com.pterodactylstfw.gymbuddy.ui.theme.EmberGradient
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -51,64 +56,79 @@ fun ActiveWorkoutScreen(
     val elapsedTime by viewModel.elapsedTime.collectAsState()
     val restTimeRemaining by viewModel.restTimeRemaining.collectAsState()
 
+    // statistici live pentru header
+    val allSets = activeExercises.flatMap { it.sets }
+    val doneSets = allSets.count { it.isCompleted }
+    val volume = allSets.filter { it.isCompleted }
+        .sumOf { (it.weight.toDoubleOrNull() ?: 0.0) * (it.reps.toIntOrNull() ?: 0) }
+    val isMetric by viewModel.unitSystemMetric.collectAsState()
+
     Scaffold(
-        topBar = {
-            CenterAlignedTopAppBar(
-                title = { 
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            "ACTIVE SESSION", 
-                            style = MaterialTheme.typography.labelSmall,
-                            letterSpacing = 1.sp,
-                            color = MaterialTheme.colorScheme.secondary
-                        ) 
-                        Text(
-                            elapsedTime,
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = { showCancelDialog = true }) {
-                        Icon(Icons.Default.Close, contentDescription = "Cancel Workout", tint = MaterialTheme.colorScheme.onBackground)
-                    }
-                },
-                actions = {
-                    TextButton(onClick = { showFinishDialog = true }) {
-                        Text("FINISH", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.onBackground,
-                    actionIconContentColor = MaterialTheme.colorScheme.primary
-                )
-            )
-        },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
 
-            // Input pentru numele antrenamentului
-            BasicTextField(
-                value = workoutName,
-                onValueChange = { viewModel.updateWorkoutName(it) },
-                textStyle = MaterialTheme.typography.titleLarge.copy(color = MaterialTheme.colorScheme.onBackground),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
-                decorationBox = { innerTextField ->
-                    if (workoutName.isEmpty()) {
-                        Text("Workout Name", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.titleLarge)
-                    }
-                    innerTextField()
+            // header: inchide / timer mare / finish
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = { showCancelDialog = true },
+                    modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surface)
+                ) {
+                    Icon(Icons.Default.Close, contentDescription = "Cancel Workout", tint = MaterialTheme.colorScheme.onBackground)
                 }
-            )
+                Spacer(Modifier.weight(1f))
+                Row(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(EmberGradient)
+                        .clickable { showFinishDialog = true }
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Finish", style = MaterialTheme.typography.labelLarge, color = Color.White)
+                }
+            }
+
+            Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+                Text(
+                    elapsedTime,
+                    style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                BasicTextField(
+                    value = workoutName,
+                    onValueChange = { viewModel.updateWorkoutName(it) },
+                    textStyle = MaterialTheme.typography.titleLarge.copy(color = MaterialTheme.colorScheme.primary),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    decorationBox = { innerTextField ->
+                        if (workoutName.isEmpty()) {
+                            Text("Name this workout", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.titleLarge)
+                        }
+                        innerTextField()
+                    }
+                )
+                Spacer(Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatChip("${activeExercises.size}", "exercises")
+                    StatChip("$doneSets/${allSets.size}", "sets")
+                    StatChip(
+                        if (isMetric) "${volume.toInt()}" else "${(volume * 2.20462).toInt()}",
+                        if (isMetric) "kg" else "lb"
+                    )
+                }
+            }
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize().weight(1f),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 itemsIndexed(activeExercises) { exerciseIndex, activeExercise ->
                     val previousSetsMap by viewModel.previousSets.collectAsState()
@@ -126,54 +146,56 @@ fun ActiveWorkoutScreen(
                         }
                     )
                 }
-            }
-
-            // Rest Timer Banner overlay at the bottom if active
-            restTimeRemaining?.let { remaining ->
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                item {
+                    OutlinedButton(
+                        onClick = onAddExerciseClick,
+                        modifier = Modifier.fillMaxWidth().height(56.dp),
+                        shape = CircleShape,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.History,
-                                contentDescription = "Rest Time",
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = "Rest Timer: ${remaining / 60}:${String.format("%02d", remaining % 60)}",
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        }
-                        TextButton(onClick = { viewModel.stopRestTimer() }) {
-                            Text("SKIP", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Black)
-                        }
+                        Icon(Icons.Default.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Add exercise", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
 
-            Button(
-                onClick = onAddExerciseClick,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp)
-                    .height(60.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-            ) {
-                Text("ADD EXERCISE", style = MaterialTheme.typography.labelSmall, color = Color.White)
+            // timer de pauza: pilula cu gradient si progres
+            restTimeRemaining?.let { remaining ->
+                var total by remember { mutableIntStateOf(remaining) }
+                if (remaining > total) total = remaining
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .clip(CircleShape)
+                        .background(EmberGradient)
+                        .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(44.dp)) {
+                        CircularProgressIndicator(
+                            progress = { remaining / total.toFloat() },
+                            modifier = Modifier.fillMaxSize(),
+                            color = Color.White,
+                            trackColor = Color.White.copy(alpha = 0.25f),
+                            strokeWidth = 3.dp
+                        )
+                        Icon(Icons.Default.Timer, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("REST", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.8f))
+                        Text(
+                            "${remaining / 60}:${String.format("%02d", remaining % 60)}",
+                            style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+                            color = Color.White
+                        )
+                    }
+                    TextButton(onClick = { viewModel.stopRestTimer() }) {
+                        Text("Skip", style = MaterialTheme.typography.labelLarge, color = Color.White)
+                    }
+                }
             }
         }
 
@@ -249,6 +271,21 @@ fun ActiveWorkoutScreen(
     }
 }
 
+@Composable
+private fun StatChip(value: String, label: String) {
+    Row(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.Bottom
+    ) {
+        Text(value, style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGrotesk), color = MaterialTheme.colorScheme.onSurface)
+        Spacer(Modifier.width(4.dp))
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ExerciseCard(
@@ -258,41 +295,71 @@ fun ExerciseCard(
     prevSets: List<com.pterodactylstfw.gymbuddy.data.WorkoutSet>,
     onLongClickSet: (Int) -> Unit
 ) {
+    val done = activeExercise.sets.count { it.isCompleted }
+    val total = activeExercise.sets.size
+    val allDone = total > 0 && done == total
+
     Card(
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = androidx.compose.foundation.BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline)
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            // Header exercitiu
+        Column(modifier = Modifier.padding(16.dp)) {
+            // Header exercitiu: numar, nume, progres
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = activeExercise.exercise.name.uppercase(),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .then(
+                            if (allDone) Modifier.background(EmberGradient)
+                            else Modifier.background(MaterialTheme.colorScheme.primaryContainer)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (allDone) {
+                        Icon(Icons.Default.Check, contentDescription = "All sets done", tint = Color.White, modifier = Modifier.size(18.dp))
+                    } else {
+                        Text("${exerciseIndex + 1}", style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGrotesk), color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = activeExercise.exercise.name,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2
+                    )
+                    Text(
+                        "$done of $total sets",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 IconButton(onClick = { viewModel.removeExercise(exerciseIndex) }) {
-                    Icon(Icons.Default.Delete, contentDescription = "Delete Exercise", tint = MaterialTheme.colorScheme.error)
+                    Icon(Icons.Default.Delete, contentDescription = "Delete Exercise", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            
-            Spacer(modifier = Modifier.height(20.dp))
+
+            Spacer(modifier = Modifier.height(16.dp))
 
             val isMetric by viewModel.unitSystemMetric.collectAsState()
+            val bestWeights by viewModel.bestWeights.collectAsState()
+            val previousBestKg = bestWeights[activeExercise.exercise.id]
 
             // labels pentru coloane
             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-                Text("SET", modifier = Modifier.width(36.dp), color = MaterialTheme.colorScheme.secondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                Text("TYPE", modifier = Modifier.width(44.dp), color = MaterialTheme.colorScheme.secondary, fontSize = 10.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Text("SET", modifier = Modifier.width(36.dp), color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
                 Spacer(modifier = Modifier.weight(1f))
-                Text(if (isMetric) "KG" else "LBS", modifier = Modifier.width(60.dp), color = MaterialTheme.colorScheme.secondary, fontSize = 10.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Text(if (isMetric) "KG" else "LBS", modifier = Modifier.width(72.dp), color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("REPS", modifier = Modifier.width(60.dp), color = MaterialTheme.colorScheme.secondary, fontSize = 10.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                Spacer(modifier = Modifier.width(40.dp))
+                Text("REPS", modifier = Modifier.width(72.dp), color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                Spacer(modifier = Modifier.width(52.dp))
             }
+            Spacer(Modifier.height(6.dp))
 
             // randurile pentru seturi
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             activeExercise.sets.forEachIndexed { setIndex, activeSet ->
                 val isCompleted = activeSet.isCompleted
                 val prevSet = prevSets.getOrNull(setIndex)
@@ -306,38 +373,35 @@ fun ExerciseCard(
                 val typeColor = when(activeSet.setType) {
                     "W" -> WarningOrange
                     "D" -> SuccessGreen
-                    "F" -> MaterialTheme.colorScheme.primary
-                    else -> if (isCompleted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
+                    "F" -> MaterialTheme.colorScheme.tertiary
+                    else -> if (isCompleted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                 }
 
-                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-
                 val hasData = activeSet.weight.isNotEmpty() || activeSet.reps.isNotEmpty()
-                val rowAlpha = if (isCompleted) 1f else if (hasData) 0.85f else 0.5f
+                val rowAlpha = if (isCompleted || hasData) 1f else 0.7f
 
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 12.dp)
-                        .alpha(rowAlpha)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(
+                            if (isCompleted) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f)
+                        )
                         .combinedClickable(
                             onClick = { /* managed by field focus */ },
                             onLongClick = { onLongClickSet(setIndex) }
-                        ),
+                        )
+                        .padding(horizontal = 8.dp, vertical = 8.dp)
+                        .alpha(rowAlpha),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Index
-                    Text(
-                        "${setIndex + 1}", 
-                        fontWeight = FontWeight.Bold, 
-                        modifier = Modifier.width(36.dp),
-                        color = if (isCompleted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                    )
-
-                    // Type Toggle
+                    // Numar set + tip (atinge ca sa schimbi: N -> W -> D -> F)
                     Box(
                         modifier = Modifier
-                            .width(44.dp)
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(typeColor.copy(alpha = 0.15f))
                             .clickable {
                                 val nextType = when (activeSet.setType) {
                                     "N" -> "W"
@@ -346,25 +410,20 @@ fun ExerciseCard(
                                     else -> "N"
                                 }
                                 viewModel.updateSet(exerciseIndex, setIndex, setType = nextType)
-                            }
-                            .background(
-                                typeColor.copy(alpha = 0.1f),
-                                RoundedCornerShape(4.dp)
-                            )
-                            .padding(vertical = 4.dp),
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            activeSet.setType,
-                            fontWeight = FontWeight.Black,
-                            fontSize = 12.sp,
+                            if (activeSet.setType == "N") "${setIndex + 1}" else activeSet.setType,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = SpaceGrotesk,
+                            fontSize = 15.sp,
                             color = typeColor
                         )
                     }
 
                     Spacer(modifier = Modifier.weight(1f))
 
-                    // Input KG
                     SetInputField(
                         value = activeSet.weight,
                         placeholder = weightPlaceholder,
@@ -377,7 +436,6 @@ fun ExerciseCard(
 
                     Spacer(modifier = Modifier.width(8.dp))
 
-                    // Input Reps
                     SetInputField(
                         value = activeSet.reps,
                         placeholder = repsPlaceholder,
@@ -388,44 +446,49 @@ fun ExerciseCard(
                         isCompleted = isCompleted
                     )
 
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
 
-                    // Status check
+                    // record nou: greutatea depaseste tot ce a ridicat inainte (doar daca exista istoric)
+                    val setKg = activeSet.weight.toDoubleOrNull()?.let { if (isMetric) it else it / 2.20462 }
+                    val isPr = isCompleted && previousBestKg != null && setKg != null && setKg > previousBestKg + 0.01
+
+                    // bifa: gradient cand setul e gata
                     Box(
                         modifier = Modifier
-                            .size(28.dp)
-                            .background(
-                                if (isCompleted) MaterialTheme.colorScheme.primary else Color.Transparent,
-                                CircleShape
-                            )
-                            .border(
-                                1.5.dp,
-                                if (isCompleted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                                CircleShape
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .then(
+                                if (isCompleted) Modifier.background(EmberGradient)
+                                else Modifier.border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape)
                             )
                             .clickable {
                                 viewModel.updateSet(exerciseIndex, setIndex, isCompleted = !isCompleted)
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        if (isCompleted) {
+                        if (isPr) {
+                            Text("PR", style = MaterialTheme.typography.labelMedium, color = Color.White)
+                        } else {
                             Icon(
                                 imageVector = Icons.Default.Check,
-                                contentDescription = "Done",
-                                tint = Color.White,
-                                modifier = Modifier.size(16.dp)
+                                contentDescription = if (isCompleted) "Mark set not done" else "Mark set done",
+                                tint = if (isCompleted) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
                 }
             }
+            }
 
             // Buton de adaugat set nou
             TextButton(
                 onClick = { viewModel.addSetToExercise(exerciseIndex) },
-                modifier = Modifier.align(Alignment.Start).padding(top = 8.dp)
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
             ) {
-                Text("+ ADD SET", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 0.5.sp)
+                Icon(Icons.Default.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Add set", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
         }
     }
@@ -441,40 +504,33 @@ fun SetInputField(
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         modifier = Modifier
-            .width(60.dp)
-            .height(36.dp)
+            .width(72.dp)
+            .height(44.dp)
             .background(
-                if (isCompleted) Color.Transparent else MaterialTheme.colorScheme.surfaceVariant, 
-                RoundedCornerShape(8.dp)
-            )
-            .border(
-                0.5.dp, 
-                if (isCompleted) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline, 
-                RoundedCornerShape(8.dp)
-            )
-            .padding(top = 8.dp),
+                if (isCompleted) Color.Transparent else MaterialTheme.colorScheme.background,
+                RoundedCornerShape(14.dp)
+            ),
         textStyle = TextStyle(
-            color = if (isCompleted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontFamily = SpaceGrotesk,
             fontWeight = FontWeight.Bold,
-            fontSize = 16.sp,
+            fontSize = 18.sp,
             textAlign = TextAlign.Center
         ),
         singleLine = true,
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         decorationBox = { innerTextField ->
-            Box(contentAlignment = Alignment.Center) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                 if (value.isEmpty() && placeholder.isNotEmpty()) {
+                    // valoarea din antrenamentul trecut, ca indiciu
                     Text(
                         text = placeholder,
-                        color = if (isCompleted) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
-                        } else {
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
-                        },
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+                        fontFamily = SpaceGrotesk,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
+                        fontSize = 18.sp,
                         textAlign = TextAlign.Center
                     )
                 }

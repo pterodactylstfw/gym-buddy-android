@@ -27,6 +27,16 @@ service cloud.firestore {
         allow read, write: if isUser(uid);
       }
 
+      // Personal bests per exercise (heaviest kg), so friends can compare. Readable by any signed-in user.
+      match /bests/{exerciseId} {
+        allow read: if signedIn();
+        allow write: if isUser(uid)
+          && request.resource.data.keys().hasOnly(['weight', 'date'])
+          && request.resource.data.weight is number
+          && request.resource.data.weight >= 0 && request.resource.data.weight < 1000;
+        allow delete: if isUser(uid);
+      }
+
       match /notifications/{notificationId} {
         allow read, update, delete: if isUser(uid);
         allow create: if signedIn()

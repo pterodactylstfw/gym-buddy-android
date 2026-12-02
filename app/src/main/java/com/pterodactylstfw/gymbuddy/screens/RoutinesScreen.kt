@@ -1,143 +1,186 @@
 package com.pterodactylstfw.gymbuddy.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import com.pterodactylstfw.gymbuddy.data.Exercise
 import com.pterodactylstfw.gymbuddy.data.Routine
+import com.pterodactylstfw.gymbuddy.ui.components.ExerciseAnimation
+import com.pterodactylstfw.gymbuddy.ui.components.GradientButton
+import com.pterodactylstfw.gymbuddy.ui.components.ScreenHeader
+import com.pterodactylstfw.gymbuddy.ui.theme.EmberGradient
+import com.pterodactylstfw.gymbuddy.ui.theme.SpaceGrotesk
 import com.pterodactylstfw.gymbuddy.viewmodel.RoutinesViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RoutinesScreen(
     navController: NavController,
-    viewModel: RoutinesViewModel
+    viewModel: RoutinesViewModel,
+    onStartRoutine: (Routine, List<Exercise>) -> Unit
 ) {
     val routines by viewModel.allRoutines.collectAsState()
     var showAddDialog by remember { mutableStateOf(false) }
+    var toDelete by remember { mutableStateOf<Routine?>(null) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("My Routines", fontWeight = FontWeight.ExtraBold) },
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { showAddDialog = true }) {
-                        Icon(Icons.Default.Add, contentDescription = "Add Routine", tint = MaterialTheme.colorScheme.primary)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.onBackground
-                )
-            )
-        },
-        containerColor = MaterialTheme.colorScheme.background,
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { showAddDialog = true },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = Color.White
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Add Routine")
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        ScreenHeader(
+            title = "Routines",
+            subtitle = "Your saved workouts, one tap to start",
+            onBack = { navController.popBackStack() },
+            actions = {
+                IconButton(
+                    onClick = { showAddDialog = true },
+                    modifier = Modifier.clip(CircleShape).background(EmberGradient)
+                ) { Icon(Icons.Default.Add, contentDescription = "New routine", tint = Color.White) }
             }
-        }
-    ) { padding ->
+        )
         if (routines.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        Icons.Default.FitnessCenter,
-                        contentDescription = null,
-                        modifier = Modifier.size(64.dp),
-                        tint = MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f)
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text("No routines created yet", color = MaterialTheme.colorScheme.secondary)
-                    TextButton(onClick = { showAddDialog = true }) {
-                        Text("Create your first routine", color = MaterialTheme.colorScheme.primary)
-                    }
+            Column(
+                Modifier.fillMaxSize().padding(32.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(Modifier.weight(1f, fill = false)) {
+                    EmptyTabPlaceholder(Icons.Default.FitnessCenter, "No routines yet.\nSave your favourite workouts to start them in one tap.")
                 }
+                GradientButton(text = "Create a routine", onClick = { showAddDialog = true }, modifier = Modifier.fillMaxWidth())
             }
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(routines) { routine ->
+                items(routines, key = { it.id }) { routine ->
+                    val exercises by viewModel.getExercisesForRoutine(routine.id).collectAsState(initial = emptyList())
                     RoutineItem(
                         routine = routine,
-                        onDelete = { viewModel.deleteRoutine(routine) },
+                        exercises = exercises,
+                        onDelete = { toDelete = routine },
+                        onStart = { onStartRoutine(routine, exercises) },
                         onClick = { navController.navigate("routine_details/${routine.id}") }
                     )
                 }
             }
         }
+    }
 
-        if (showAddDialog) {
-            AddRoutineDialog(
-                onDismiss = { showAddDialog = false },
-                onConfirm = { name, desc ->
-                    viewModel.createRoutine(name, desc)
-                    showAddDialog = false
+    if (showAddDialog) {
+        AddRoutineDialog(
+            onDismiss = { showAddDialog = false },
+            onConfirm = { name, desc ->
+                viewModel.createRoutine(name, desc)
+                showAddDialog = false
+            }
+        )
+    }
+
+    toDelete?.let { routine ->
+        AlertDialog(
+            onDismissRequest = { toDelete = null },
+            title = { Text("Delete \"${routine.name}\"?") },
+            text = { Text("The routine will be removed. Your past workouts stay in your history.") },
+            confirmButton = {
+                TextButton(onClick = { viewModel.deleteRoutine(routine); toDelete = null }) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
                 }
-            )
-        }
+            },
+            dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Cancel") } }
+        )
     }
 }
 
 @Composable
-fun RoutineItem(routine: Routine, onDelete: () -> Unit, onClick: () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable { onClick() },
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+fun RoutineItem(
+    routine: Routine,
+    exercises: List<Exercise>? = null,
+    onDelete: (() -> Unit)? = null,
+    onStart: (() -> Unit)? = null,
+    onClick: () -> Unit
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(20.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = routine.name,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                if (routine.description.isNotBlank()) {
-                    Text(
-                        text = routine.description,
-                        color = MaterialTheme.colorScheme.secondary,
-                        fontSize = 13.sp
-                    )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(routine.name, style = MaterialTheme.typography.titleLarge, fontFamily = SpaceGrotesk, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val sub = buildList {
+                    if (exercises != null) add("${exercises.size} exercises")
+                    if (routine.description.isNotBlank()) add(routine.description)
+                }.joinToString(" · ")
+                if (sub.isNotEmpty()) {
+                    Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
-            
-            IconButton(onClick = onDelete) {
-                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f))
+            if (onDelete != null) {
+                IconButton(onClick = onDelete) {
+                    Icon(Icons.Outlined.Delete, contentDescription = "Delete routine", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        if (!exercises.isNullOrEmpty() || onStart != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // miniaturi suprapuse ale primelor exercitii
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy((-10).dp)) {
+                    exercises.orEmpty().take(4).forEach { ex ->
+                        ExerciseAnimation(
+                            url = ex.gifUrl, contentDescription = null, animate = false, contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(40.dp)
+                                .border(2.dp, MaterialTheme.colorScheme.surfaceContainer, CircleShape)
+                                .clip(CircleShape)
+                        )
+                    }
+                    val more = (exercises?.size ?: 0) - 4
+                    if (more > 0) {
+                        Box(
+                            Modifier.size(40.dp).border(2.dp, MaterialTheme.colorScheme.surfaceContainer, CircleShape)
+                                .clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                            contentAlignment = Alignment.Center
+                        ) { Text("+$more", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold) }
+                    }
+                }
+                if (onStart != null && !exercises.isNullOrEmpty()) {
+                    Row(
+                        Modifier
+                            .clip(CircleShape)
+                            .background(EmberGradient)
+                            .clickable(onClickLabel = "Start ${routine.name}", onClick = onStart)
+                            .padding(start = 12.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.PlayArrow, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Start", style = MaterialTheme.typography.labelLarge, color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
     }
@@ -150,38 +193,32 @@ fun AddRoutineDialog(onDismiss: () -> Unit, onConfirm: (String, String) -> Unit)
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New Routine") },
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        title = { Text("New routine", fontFamily = SpaceGrotesk, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Routine Name") },
+                    label = { Text("Name, e.g. Push day") },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp)
                 )
                 OutlinedTextField(
                     value = desc,
                     onValueChange = { desc = it },
-                    label = { Text("Description (Optional)") },
+                    label = { Text("Description (optional)") },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(16.dp)
                 )
             }
         },
         confirmButton = {
-            Button(
-                onClick = { if (name.isNotBlank()) onConfirm(name, desc) },
-                enabled = name.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-            ) {
-                Text("Create")
-            }
+            GradientButton(text = "Create", enabled = name.isNotBlank(), onClick = { if (name.isNotBlank()) onConfirm(name.trim(), desc.trim()) })
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", color = MaterialTheme.colorScheme.secondary)
-            }
+            TextButton(onClick = onDismiss) { Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     )
 }

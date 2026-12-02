@@ -82,6 +82,22 @@ fun FindFriendsScreen(
                 )
             )
 
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // invitatie: link spre Play Store care deschide profilul tau dupa instalare
+            val context = androidx.compose.ui.platform.LocalContext.current
+            currentUserProfile?.let { me ->
+                Button(
+                    onClick = { com.pterodactylstfw.gymbuddy.utils.Invites.share(context, me.userId, me.username) },
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = CircleShape
+                ) {
+                    Icon(Icons.Default.PersonAdd, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Invite friends to GymBuddy")
+                }
+            }
+
             Spacer(modifier = Modifier.height(16.dp))
 
             if (isLoading && searchResults.isEmpty()) {

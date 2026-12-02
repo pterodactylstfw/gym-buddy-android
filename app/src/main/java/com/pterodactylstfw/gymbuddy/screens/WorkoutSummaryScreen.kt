@@ -1,7 +1,19 @@
 package com.pterodactylstfw.gymbuddy.screens
 
+import com.pterodactylstfw.gymbuddy.ui.theme.SpaceGrotesk
+import com.pterodactylstfw.gymbuddy.ui.theme.EmberGradient
 import android.widget.Toast
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import com.pterodactylstfw.gymbuddy.utils.shareBitmap
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -43,6 +55,9 @@ fun WorkoutSummaryScreen(
     var sets by remember { mutableStateOf<List<WorkoutSet>>(emptyList()) }
     var exerciseNames by remember { mutableStateOf<List<String>>(emptyList()) }
     var isPublishing by remember { mutableStateOf(false) }
+    var prNames by remember { mutableStateOf<List<String>>(emptyList()) }
+    // "fotografiem" cardul cu gradient ca sa-l trimitem ca imagine
+    val cardLayer = rememberGraphicsLayer()
 
     LaunchedEffect(workoutId) {
         val w = database.workoutDao().getWorkoutById(workoutId)
@@ -59,6 +74,15 @@ fun WorkoutSummaryScreen(
                 if (name != null) names.add(name)
             }
             exerciseNames = names
+
+            // recorduri noi: greutatea maxima de azi vs. tot ce a fost inainte de acest antrenament
+            val prs = mutableListOf<String>()
+            for (id in exerciseIds) {
+                val before = database.workoutDao().getBestWeight(id, w.userId, workoutId) ?: continue
+                val today = s.filter { it.exerciseId == id }.maxOfOrNull { it.weight } ?: continue
+                if (today > before + 0.01) database.exerciseDao().getExerciseNameById(id)?.let { prs.add(it) }
+            }
+            prNames = prs
         }
     }
 
@@ -94,6 +118,7 @@ fun WorkoutSummaryScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
+                    .verticalScroll(rememberScrollState())
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
@@ -111,6 +136,7 @@ fun WorkoutSummaryScreen(
                     text = "Congratulations!",
                     style = MaterialTheme.typography.headlineLarge,
                     fontWeight = FontWeight.Black,
+                    fontFamily = SpaceGrotesk,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 
@@ -124,16 +150,37 @@ fun WorkoutSummaryScreen(
 
                 Spacer(modifier = Modifier.height(48.dp))
 
+                // cardul de share: gradient Ember, arata bine si in feed
                 Card(
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.fillMaxWidth()
+                    shape = RoundedCornerShape(32.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .drawWithContent {
+                            cardLayer.record { this@drawWithContent.drawContent() }
+                            drawLayer(cardLayer)
+                        }
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(24.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly
+                            .background(EmberGradient)
+                            .padding(24.dp)
+                    ) {
+                    Text(
+                        text = "GYMBUDDY",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White.copy(alpha = 0.75f)
+                    )
+                    Text(
+                        text = workout?.name ?: "Workout",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = Color.White,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 24.dp)
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         val volumeValue = if (isMetric) {
                             "${String.format("%.1f", totalKg / 1000.0)}t"
@@ -145,9 +192,22 @@ fun WorkoutSummaryScreen(
                                 "${totalLbs.toInt()} lb"
                             }
                         }
-                        StatItem(label = "Volume", value = volumeValue)
-                        StatItem(label = "Duration", value = "${duration}m")
-                        StatItem(label = "Sets", value = "${sets.size}")
+                        StatItem(label = "Volume", value = volumeValue, color = Color.White)
+                        StatItem(label = "Duration", value = "${duration}m", color = Color.White)
+                        StatItem(label = "Sets", value = "${sets.size}", color = Color.White)
+                    }
+                    if (prNames.isNotEmpty()) {
+                        Spacer(Modifier.height(20.dp))
+                        Text(
+                            text = "🔥 ${prNames.size} new PR${if (prNames.size > 1) "s" else ""}: ${prNames.joinToString(", ")}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Color.White,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color.White.copy(alpha = 0.2f))
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
+                    }
                     }
                 }
 
@@ -168,7 +228,8 @@ fun WorkoutSummaryScreen(
                                     "${totalLbs.toInt()} lb"
                                 }
                             }
-                            val statsStr = "$volumeStr volume • ${duration} min"
+                            val prPart = if (prNames.isNotEmpty()) " • ${prNames.size} PR${if (prNames.size > 1) "s" else ""} 🔥" else ""
+                            val statsStr = "$volumeStr volume • ${duration} min$prPart"
                             val success = socialRepository.publishPost(
                                 workoutName = workout?.name ?: "Workout",
                                 stats = statsStr,
@@ -192,7 +253,7 @@ fun WorkoutSummaryScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                 ) {
                     if (isPublishing) {
@@ -204,8 +265,27 @@ fun WorkoutSummaryScreen(
                     }
                 }
                 
-                Spacer(modifier = Modifier.height(16.dp))
-                
+                Spacer(modifier = Modifier.height(12.dp))
+
+                OutlinedButton(
+                    onClick = {
+                        coroutineScope.launch {
+                            val bitmap = cardLayer.toImageBitmap().asAndroidBitmap()
+                            shareBitmap(
+                                context,
+                                bitmap,
+                                "Just finished ${workout?.name ?: "a workout"} on GymBuddy 💪 https://play.google.com/store/apps/details?id=${context.packageName}"
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                    shape = CircleShape
+                ) {
+                    Text("Share as image", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
                 TextButton(
                     onClick = {
                         navController.navigate(BottomNavItem.Dashboard.route) {
@@ -221,9 +301,9 @@ fun WorkoutSummaryScreen(
 }
 
 @Composable
-fun StatItem(label: String, value: String) {
+fun StatItem(label: String, value: String, color: Color = MaterialTheme.colorScheme.primary) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, fontWeight = FontWeight.Black, fontSize = 24.sp, color = MaterialTheme.colorScheme.primary)
-        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Medium)
+        Text(value, fontWeight = FontWeight.Black, fontFamily = SpaceGrotesk, fontSize = 28.sp, color = color)
+        Text(label, fontSize = 12.sp, color = if (color == Color.White) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Medium)
     }
 }

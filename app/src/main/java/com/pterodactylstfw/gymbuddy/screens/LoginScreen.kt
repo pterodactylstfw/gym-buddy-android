@@ -1,5 +1,6 @@
 package com.pterodactylstfw.gymbuddy.screens
 
+import com.pterodactylstfw.gymbuddy.ui.theme.SpaceGrotesk
 import android.app.Activity
 import androidx.credentials.CredentialManager
 import android.widget.Toast
@@ -240,7 +241,7 @@ fun LoginScreen(
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
             ) {
                 if (isLoading) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
-                else Text("Log In", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+                else Text("Log In", fontWeight = FontWeight.ExtraBold, fontFamily = SpaceGrotesk, fontSize = 18.sp)
             }
 
             Spacer(modifier = Modifier.height(32.dp))
