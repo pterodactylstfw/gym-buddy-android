@@ -135,25 +135,15 @@ fun ExerciseCatalogScreen(
             var isLoadingDetail by remember(exercise.id) { mutableStateOf(false) }
             var loadingError by remember(exercise.id) { mutableStateOf<String?>(null) }
 
+            val context = androidx.compose.ui.platform.LocalContext.current
             LaunchedEffect(exercise.id) {
                 isLoadingDetail = true
                 loadingError = null
-                try {
-                    val response = com.corecoders.gymbuddy.services.ApiClient.exerciseApi.getExerciseById(exercise.id)
-                    if (response.success) {
-                        exerciseDetail = response.data
-                    } else {
-                        loadingError = "Could not load details"
-                    }
-                } catch (e: java.net.UnknownHostException) {
-                    loadingError = "No internet connection. Please check your network and try again."
-                } catch (e: java.io.IOException) {
-                    loadingError = "Connection error. Please try again later."
-                } catch (e: Exception) {
-                    loadingError = e.localizedMessage ?: "Error loading details."
-                } finally {
-                    isLoadingDetail = false
+                exerciseDetail = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.corecoders.gymbuddy.data.ExerciseCatalog.detail(context, exercise.id)
                 }
+                if (exerciseDetail == null) loadingError = "Details are not available for this exercise."
+                isLoadingDetail = false
             }
 
             Dialog(onDismissRequest = { selectedExerciseToShow = null }) {

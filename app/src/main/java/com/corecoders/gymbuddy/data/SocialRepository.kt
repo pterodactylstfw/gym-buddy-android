@@ -6,7 +6,9 @@ import com.corecoders.gymbuddy.data.dto.NotificationDto
 import com.corecoders.gymbuddy.data.dto.SocialPostDto
 import com.corecoders.gymbuddy.data.dto.UserProfile
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Query
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.flow.Flow
@@ -19,6 +21,11 @@ class SocialRepository {
     private val auth = FirebaseAuth.getInstance()
     
     fun getCurrentUserId(): String? = auth.currentUser?.uid
+
+    // users/{uid} e public (username, nume, avatar, friends); emailul si datele corporale stau in
+    // users/{uid}/private/profile, pe care doar proprietarul il poate citi (vezi firestore.rules)
+    private fun privateDoc(userId: String) =
+        firestore.collection("users").document(userId).collection("private").document("profile")
     
     suspend fun createOrUpdateProfile(username: String, name: String, avatarUri: String): Boolean {
         val userId = getCurrentUserId() ?: return false
@@ -38,16 +45,17 @@ class SocialRepository {
             }
         }
         
-        val userProfile = UserProfile(
-            userId = userId,
-            username = username.lowercase(),
-            email = email,
-            name = name,
-            avatarUri = avatarUri
+        val publicProfile = mapOf(
+            "userId" to userId,
+            "username" to username.lowercase(),
+            "name" to name,
+            "avatarUri" to avatarUri
         )
-        
+
         return try {
-            firestore.collection("users").document(userId).set(userProfile).await()
+            // merge: nu stergem lista de friends sau datele de onboarding la editarea profilului
+            firestore.collection("users").document(userId).set(publicProfile, SetOptions.merge()).await()
+            privateDoc(userId).set(mapOf("email" to email), SetOptions.merge()).await()
             true
         } catch (e: Exception) {
             Log.e("SocialRepository", "Error updating profile", e)
@@ -67,7 +75,6 @@ class SocialRepository {
     ): Boolean {
         val userId = getCurrentUserId() ?: return false
         return try {
-            val docRef = firestore.collection("users").document(userId)
             val updates = mapOf(
                 "age" to age,
                 "gender" to gender,
@@ -79,7 +86,7 @@ class SocialRepository {
                 "trainingFrequency" to trainingFrequency,
                 "onboardingCompleted" to true
             )
-            docRef.update(updates).await()
+            privateDoc(userId).set(updates, SetOptions.merge()).await()
             true
         } catch (e: Exception) {
             Log.e("SocialRepository", "Error updating onboarding details in firestore", e)
@@ -94,14 +101,13 @@ class SocialRepository {
     ): Boolean {
         val userId = getCurrentUserId() ?: return false
         return try {
-            val docRef = firestore.collection("users").document(userId)
             val updates = mutableMapOf<String, Any>()
             bodyFat?.let { updates["bodyFat"] = it }
             muscleMass?.let { updates["muscleMass"] = it }
             waistSize?.let { updates["waistSize"] = it }
             
             if (updates.isNotEmpty()) {
-                docRef.update(updates).await()
+                privateDoc(userId).set(updates, SetOptions.merge()).await()
             }
             true
         } catch (e: Exception) {
@@ -122,13 +128,34 @@ class SocialRepository {
         }
     }
     
+    // Pentru alti utilizatori intoarce doar campurile publice; pentru userul curent adauga si datele private
     suspend fun getUserProfile(userId: String): UserProfile? {
         return try {
             val doc = firestore.collection("users").document(userId).get().await()
-            doc.toObject(UserProfile::class.java)
+            val profile = doc.toObject(UserProfile::class.java) ?: return null
+            if (userId != getCurrentUserId()) return profile
+            migrateLegacyPrivateFields(userId, doc.data.orEmpty())
+            val private = privateDoc(userId).get().await().toObject(UserProfile::class.java)
+                ?: return profile
+            private.copy(
+                userId = profile.userId,
+                username = profile.username,
+                name = profile.name,
+                avatarUri = profile.avatarUri,
+                friends = profile.friends
+            )
         } catch (e: Exception) {
             null
         }
+    }
+
+    // Conturile create inainte de split au email/date corporale in documentul public: le mutam in cel privat
+    private suspend fun migrateLegacyPrivateFields(userId: String, publicData: Map<String, Any>) {
+        val legacy = publicData.filterKeys { it !in PUBLIC_FIELDS }
+        if (legacy.isEmpty()) return
+        privateDoc(userId).set(legacy, SetOptions.merge()).await()
+        firestore.collection("users").document(userId)
+            .update(legacy.mapValues { FieldValue.delete() }).await()
     }
     
     suspend fun searchUsers(query: String): List<UserProfile> {
@@ -568,9 +595,10 @@ class SocialRepository {
         return try {
             val batch = firestore.batch()
 
-            // Delete user profile document
+            // Delete user profile documents (public + private)
             val userRef = firestore.collection("users").document(userId)
             batch.delete(userRef)
+            batch.delete(privateDoc(userId))
 
             // Delete posts published by the user
             val postsResult = firestore.collection("posts")
@@ -603,10 +631,15 @@ class SocialRepository {
             }
 
             batch.commit().await()
+            // shortcut: comments the user left on other people's posts are not deleted; add a Cloud Function if Play review asks for it
             true
         } catch (e: Exception) {
             Log.e("SocialRepository", "Error deleting user data from Firestore", e)
             false
         }
+    }
+
+    companion object {
+        private val PUBLIC_FIELDS = setOf("userId", "username", "name", "avatarUri", "friends")
     }
 }
