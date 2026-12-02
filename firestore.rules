@@ -1,0 +1,55 @@
+rules_version = '2';
+
+// Deploy: Firebase console > Firestore > Rules (paste this file), or `firebase deploy --only firestore:rules`
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isUser(uid) { return signedIn() && request.auth.uid == uid; }
+    function onlyChanges(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    // Public profile: what friends and search see. Email and body metrics are NOT allowed here.
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create, update: if isUser(uid)
+        && request.resource.data.keys().hasOnly(['userId', 'username', 'name', 'avatarUri', 'friends'])
+        && request.resource.data.get('userId', uid) == uid;
+      // Account deletion removes the deleted user's id from everyone else's friends list
+      allow update: if signedIn() && !isUser(uid)
+        && onlyChanges(['friends'])
+        && request.resource.data.friends == resource.data.friends.removeAll([request.auth.uid]);
+      allow delete: if isUser(uid);
+
+      // Private profile: email, onboarding answers, body metrics. Owner only.
+      match /private/{docId} {
+        allow read, write: if isUser(uid);
+      }
+
+      match /notifications/{notificationId} {
+        allow read, update, delete: if isUser(uid);
+        allow create: if signedIn()
+          && request.resource.data.senderUserId == request.auth.uid
+          && request.resource.data.recipientUserId == uid;
+      }
+    }
+
+    match /posts/{postId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if signedIn() && (
+        resource.data.userId == request.auth.uid
+        // Others may only clap or bump the comment counter
+        || onlyChanges(['claps', 'clappedBy', 'comments'])
+      );
+      allow delete: if signedIn() && resource.data.userId == request.auth.uid;
+
+      match /comments/{commentId} {
+        allow read: if signedIn();
+        allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
+        allow delete: if signedIn() && resource.data.userId == request.auth.uid;
+      }
+    }
+  }
+}

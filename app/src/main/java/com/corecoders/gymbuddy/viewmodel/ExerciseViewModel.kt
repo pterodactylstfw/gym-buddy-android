@@ -5,12 +5,14 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.corecoders.gymbuddy.data.Exercise
 import com.corecoders.gymbuddy.data.dao.ExerciseDao
-import com.corecoders.gymbuddy.services.ApiClient
-import kotlinx.coroutines.delay
+import android.content.Context
+import android.util.Log
+import com.corecoders.gymbuddy.data.ExerciseCatalog
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
-class ExerciseViewModel(private val exerciseDao: ExerciseDao) : ViewModel() {
+class ExerciseViewModel(private val exerciseDao: ExerciseDao, private val appContext: Context) : ViewModel() {
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery = _searchQuery.asStateFlow()
@@ -62,82 +64,22 @@ class ExerciseViewModel(private val exerciseDao: ExerciseDao) : ViewModel() {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     init {
-        // La crearea viewmodelului, declansam descarcarea
         fetchCategories()
-        syncExercisesFromApi()
+        seedExercisesFromAssets()
     }
 
 
-    private fun syncExercisesFromApi() {
-        viewModelScope.launch {
+    // Populam Room din catalogul inclus in aplicatie (inlocuieste vechile ID-uri din API, daca exista)
+    private fun seedExercisesFromAssets() {
+        viewModelScope.launch(Dispatchers.IO) {
             try {
-                // Verificam daca avem deja baza de date completa
-                val benchPress = exerciseDao.getExerciseNameById("exr_41n2hxnFMotsXTj3")
-                val existing = exerciseDao.getAllExercises().first()
-                if (existing.size > 50 && benchPress != null) {
-                    println("====== Avem deja baza de date completă. Sărim descărcarea! ======")
-                    return@launch
-                }
-
-                println("====== Începem descărcarea pe bucăți (Hack pentru a ocoli limitarea API-ului)... ======")
-
-                // Stergem ce s-a descarcat
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val bundled = ExerciseCatalog.exercises(appContext)
+                if (exerciseDao.getExerciseNameById(bundled.first().id) == null) {
                     exerciseDao.clearExercises()
+                    exerciseDao.insertExercises(bundled)
                 }
-
-                val searchQueries = listOf("CHEST", "BACK", "UPPER ARMS", "LOWER ARMS", "SHOULDERS", "LEGS", "CALVES", "WAIST", "CARDIO")
-                val allDownloadedExercises = mutableListOf<Exercise>()
-
-                for (query in searchQueries) {
-                    var retries = 0
-                    var success = false
-
-                    while (!success && retries < 2) {
-                        try {
-                            println("--> Căutăm: $query...")
-                            val response = ApiClient.exerciseApi.searchExercises(query = query, limit = 50)
-
-                            val mapped = response.data.map { dto ->
-                                val mappedBodyPart = when (query) {
-                                    "UPPER ARMS", "LOWER ARMS" -> "Arms"
-                                    "CALVES" -> "Legs"
-                                    "WAIST" -> "Core"
-                                    else -> query.lowercase().replaceFirstChar { it.uppercase() }
-                                }
-
-                                Exercise(
-                                    id = dto.exerciseId,
-                                    name = dto.name.trim().replaceFirstChar { it.uppercase() },
-                                    targetMuscle = "Unknown",
-                                    bodyPart = mappedBodyPart,
-                                    gifUrl = dto.imageUrl
-                                )
-                            }
-
-                            allDownloadedExercises.addAll(mapped)
-                            success = true
-
-                            delay(1500)
-
-                        } catch (e: Exception) {
-                            retries++
-                            println("Eroare la $query. Reîncercăm...")
-                            delay(2000)
-                        }
-                    }
-                }
-
-                if (allDownloadedExercises.isNotEmpty()) {
-                    val distinctExercises = allDownloadedExercises.distinctBy { it.id }
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        exerciseDao.insertExercises(distinctExercises)
-                    }
-                    println("====== HACK REUȘIT! Am adunat și salvat ${distinctExercises.size} exerciții în Room! ======")
-                }
-
             } catch (e: Exception) {
-                println("Eroare fatală la sincronizare: ${e.message}")
+                Log.e("ExerciseViewModel", "Could not load bundled exercise catalog", e)
             }
         }
     }
@@ -155,11 +97,11 @@ class ExerciseViewModel(private val exerciseDao: ExerciseDao) : ViewModel() {
     }
 }
 
-class ExerciseViewModelFactory(private val exerciseDao: ExerciseDao) : ViewModelProvider.Factory {
+class ExerciseViewModelFactory(private val exerciseDao: ExerciseDao, private val appContext: Context) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(ExerciseViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
-            return ExerciseViewModel(exerciseDao) as T
+            return ExerciseViewModel(exerciseDao, appContext) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }
