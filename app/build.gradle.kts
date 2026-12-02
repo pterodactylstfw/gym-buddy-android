@@ -30,6 +30,17 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        // Cheia de upload NU sta in git: valorile vin din ~/.gradle/gradle.properties
+        // (sau din variabilele de mediu ORG_GRADLE_PROJECT_GYMBUDDY_*). Vezi README > Release build.
+        val releaseStoreFile = providers.gradleProperty("GYMBUDDY_STORE_FILE").orNull
+        if (releaseStoreFile != null) {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = providers.gradleProperty("GYMBUDDY_STORE_PASSWORD").get()
+                keyAlias = providers.gradleProperty("GYMBUDDY_KEY_ALIAS").get()
+                keyPassword = providers.gradleProperty("GYMBUDDY_KEY_PASSWORD").get()
+            }
+        }
     }
 
     buildTypes {
@@ -37,7 +48,10 @@ android {
             signingConfig = signingConfigs.getByName("debugShared")
         }
         release {
-            isMinifyEnabled = false
+            // null cand cheia lipseste: bundleRelease produce atunci un AAB nesemnat, nu esueaza
+            signingConfig = signingConfigs.findByName("release")
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -78,7 +92,6 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
-    implementation(libs.gson)
     implementation(libs.coil.compose)
     implementation(libs.coil.gif)
     implementation("androidx.compose.material:material-icons-extended")
@@ -86,8 +99,4 @@ dependencies {
     implementation("androidx.credentials:credentials-play-services-auth:1.2.2")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     implementation("com.google.firebase:firebase-firestore")
-    implementation("com.squareup.retrofit2:retrofit:2.9.0")
-    implementation("com.squareup.retrofit2:converter-gson:2.9.0")
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
 }

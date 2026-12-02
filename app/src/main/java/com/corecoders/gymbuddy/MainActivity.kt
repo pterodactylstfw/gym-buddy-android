@@ -66,7 +66,7 @@ class MainActivity : ComponentActivity() {
                     factory = WorkoutViewModelFactory(database.workoutDao())
                 )
                 val exerciseViewModel: ExerciseViewModel = viewModel(
-                    factory = ExerciseViewModelFactory(database.exerciseDao())
+                    factory = ExerciseViewModelFactory(database.exerciseDao(), applicationContext)
                 )
                 val activeWorkoutViewModel: ActiveWorkoutViewModel = viewModel(
                     factory = ActiveWorkoutViewModelFactory(database.workoutDao(), userPreferences)

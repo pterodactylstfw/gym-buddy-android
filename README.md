@@ -120,13 +120,31 @@ Follow these steps to run the Gym Buddy project locally in Android Studio:
 
 3. **Enable Firebase Services:**
    * **Authentication**: Enable Email/Password and Google Sign-in providers.
-   * **Cloud Firestore**: Start in test mode or define rules protecting user posts.
+   * **Cloud Firestore**: Create the database, then publish [`firestore.rules`](firestore.rules) (paste it into Firestore > Rules, or run `firebase deploy --only firestore:rules`). Public profiles live in `users/{uid}`; email and body metrics live in `users/{uid}/private/profile` and are readable only by their owner.
 
 4. **Run the App:**
    * Open the project in Android Studio.
    * Allow Gradle to sync dependencies.
    * Connect an Android device or start an Emulator (API 26+).
    * Click **Run (Shift + F10)**.
+
+### Release build (Play Store):
+
+1. Create an upload key once, and keep it **outside** the repository:
+   ```bash
+   keytool -genkeypair -v -keystore ~/keys/gymbuddy-upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
+   ```
+2. Add the signing values to `~/.gradle/gradle.properties` (your user-level file, never committed):
+   ```properties
+   GYMBUDDY_STORE_FILE=/home/you/keys/gymbuddy-upload.jks
+   GYMBUDDY_STORE_PASSWORD=...
+   GYMBUDDY_KEY_ALIAS=upload
+   GYMBUDDY_KEY_PASSWORD=...
+   ```
+   On CI, set the same names as environment variables prefixed with `ORG_GRADLE_PROJECT_`.
+3. Build the bundle: `./gradlew bundleRelease`. The AAB is in `app/build/outputs/bundle/release/`. Upload `app/build/outputs/mapping/release/mapping.txt` alongside it so Play can deobfuscate crash reports.
+
+The exercise catalog ships inside the app (`app/src/main/assets/exercises.json`, from the public-domain [free-exercise-db](https://github.com/yuhonas/free-exercise-db)), so no third-party API key is needed.
 
 ---
 
