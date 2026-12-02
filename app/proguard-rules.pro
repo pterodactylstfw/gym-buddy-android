@@ -4,4 +4,4 @@
 
 # Firestore maps documents to these classes by reflection (toObject / set). Renaming their fields
 # or removing their no-arg constructors would silently break reads and writes in release builds.
--keep class com.corecoders.gymbuddy.data.dto.** { *; }
+-keep class com.pterodactylstfw.gymbuddy.data.dto.** { *; }
