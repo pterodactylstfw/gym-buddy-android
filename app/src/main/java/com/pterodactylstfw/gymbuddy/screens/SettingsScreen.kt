@@ -1,6 +1,20 @@
 package com.pterodactylstfw.gymbuddy.screens
 
 import android.widget.Toast
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.firebase.auth.EmailAuthProvider
+import com.google.firebase.auth.GoogleAuthProvider
+import com.pterodactylstfw.gymbuddy.R
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -38,6 +52,43 @@ fun SettingsScreen(
     val unitSystem by viewModel.unitSystemMetric.collectAsState()
     val autoComplete by viewModel.autoCompleteSet.collectAsState()
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var showPasswordDialog by remember { mutableStateOf(false) }
+    var deletePassword by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val webClientId = stringResource(id = R.string.default_web_client_id)
+
+    val onDeleteFinished: () -> Unit = {
+        Toast.makeText(context, "Account deleted successfully", Toast.LENGTH_SHORT).show()
+        navController.navigate("login") { popUpTo(0) { inclusive = true } }
+    }
+    val onDeleteError: (String) -> Unit = { error -> Toast.makeText(context, error, Toast.LENGTH_LONG).show() }
+
+    // Google users confirm with the Google account picker, then we delete
+    val deleteWithGoogle: () -> Unit = {
+        scope.launch {
+            try {
+                val request = GetCredentialRequest.Builder()
+                    .addCredentialOption(
+                        GetGoogleIdOption.Builder()
+                            .setFilterByAuthorizedAccounts(true)
+                            .setServerClientId(webClientId)
+                            .build()
+                    )
+                    .build()
+                val credential = CredentialManager.create(context).getCredential(context, request).credential
+                if (credential is CustomCredential && credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                    val idToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
+                    profileViewModel.deleteAccount(GoogleAuthProvider.getCredential(idToken, null), onDeleteFinished, onDeleteError)
+                } else {
+                    onDeleteError("Could not confirm your Google account.")
+                }
+            } catch (e: GetCredentialCancellationException) {
+                // user closed the picker: nothing to do
+            } catch (e: Exception) {
+                onDeleteError(e.localizedMessage ?: "Could not confirm your Google account.")
+            }
+        }
+    }
     var showThemeDialog by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -174,15 +225,7 @@ fun SettingsScreen(
                     TextButton(
                         onClick = {
                             showDeleteDialog = false
-                            profileViewModel.deleteAccount(
-                                onSuccess = {
-                                    Toast.makeText(context, "Account deleted successfully", Toast.LENGTH_SHORT).show()
-                                    navController.navigate("login") { popUpTo(0) { inclusive = true } }
-                                },
-                                onError = { error ->
-                                    Toast.makeText(context, error, Toast.LENGTH_LONG).show()
-                                }
-                            )
+                            if (profileViewModel.isGoogleUser) deleteWithGoogle() else showPasswordDialog = true
                         }
                     ) {
                         Text("Delete", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
@@ -190,6 +233,46 @@ fun SettingsScreen(
                 },
                 dismissButton = {
                     TextButton(onClick = { showDeleteDialog = false }) {
+                        Text("Cancel")
+                    }
+                }
+            )
+        }
+
+        if (showPasswordDialog) {
+            AlertDialog(
+                onDismissRequest = { showPasswordDialog = false; deletePassword = "" },
+                title = { Text("Confirm your password") },
+                text = {
+                    Column {
+                        Text("For your security, enter your password to delete your account.")
+                        Spacer(modifier = Modifier.height(12.dp))
+                        OutlinedTextField(
+                            value = deletePassword,
+                            onValueChange = { deletePassword = it },
+                            label = { Text("Password") },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = deletePassword.isNotEmpty(),
+                        onClick = {
+                            val email = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.email.orEmpty()
+                            val credential = EmailAuthProvider.getCredential(email, deletePassword)
+                            showPasswordDialog = false
+                            deletePassword = ""
+                            profileViewModel.deleteAccount(credential, onDeleteFinished, onDeleteError)
+                        }
+                    ) {
+                        Text("Delete", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showPasswordDialog = false; deletePassword = "" }) {
                         Text("Cancel")
                     }
                 }

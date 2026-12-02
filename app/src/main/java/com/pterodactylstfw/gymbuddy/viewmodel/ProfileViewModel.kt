@@ -10,7 +10,10 @@ import com.pterodactylstfw.gymbuddy.data.Workout
 import com.pterodactylstfw.gymbuddy.data.dao.RoutineDao
 import com.pterodactylstfw.gymbuddy.data.dao.WorkoutDao
 import com.pterodactylstfw.gymbuddy.data.UserPreferences
+import com.google.firebase.auth.AuthCredential
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -221,50 +224,36 @@ class ProfileViewModel(
         }
     }
 
-    fun deleteAccount(onSuccess: () -> Unit, onError: (String) -> Unit) {
-        val user = auth.currentUser
-        if (user != null) {
-            val lastSignIn = user.metadata?.lastSignInTimestamp ?: 0
-            val now = System.currentTimeMillis()
-            // Daca autentificarea a fost facuta acum mai mult de 5 minute (300.000 ms), cerem reconectare preventiva
-            if (lastSignIn > 0 && (now - lastSignIn) > 5 * 60 * 1000) {
-                onError("Această operațiune este securizată și necesită o conectare recentă. Te rugăm să te deconectezi, să te reconectezi și să încerci din nou imediat.")
-                return
-            }
-            val userId = user.uid
-            viewModelScope.launch {
-                try {
-                    val repository = com.pterodactylstfw.gymbuddy.data.SocialRepository()
-                    repository.deleteUserData(userId)
-                    
-                    user.delete().addOnCompleteListener { task ->
-                        if (task.isSuccessful) {
-                            viewModelScope.launch {
-                                userPreferences.clearProfileData()
-                                kotlinx.coroutines.withContext(Dispatchers.IO) {
-                                    workoutDao.deleteWorkoutSetsForUser(userId)
-                                    workoutDao.deleteWorkoutsForUser(userId)
-                                    routineDao.deleteRoutineExercisesForUser(userId)
-                                    routineDao.deleteRoutinesForUser(userId)
-                                }
-                                onSuccess()
-                            }
-                        } else {
-                            val exception = task.exception
-                            val msg = if (exception is com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException) {
-                                "Această operațiune necesită o conectare recentă. Te rugăm să te deconectezi, să te reconectezi și să încerci din nou."
-                            } else {
-                                exception?.localizedMessage ?: "Failed to delete account."
-                            }
-                            onError(msg)
-                        }
-                    }
-                } catch (e: Exception) {
-                    onError(e.localizedMessage ?: "Failed to clean up Firestore database.")
+    // Google users must re-confirm with Google; everyone else with their password
+    val isGoogleUser: Boolean
+        get() = auth.currentUser?.providerData?.any { it.providerId == "google.com" } == true
+
+    // Firebase only allows deleting an account right after a login, so we re-authenticate first.
+    // Doing it before touching Firestore also means we never wipe data and then fail to delete the account.
+    fun deleteAccount(credential: AuthCredential, onSuccess: () -> Unit, onError: (String) -> Unit) {
+        val user = auth.currentUser ?: return onError("No signed-in user found.")
+        val userId = user.uid
+        viewModelScope.launch {
+            try {
+                user.reauthenticate(credential).await()
+                val repository = com.pterodactylstfw.gymbuddy.data.SocialRepository()
+                if (!repository.deleteUserData(userId)) {
+                    return@launch onError("Could not delete your data. Check your connection and try again.")
                 }
+                user.delete().await()
+                userPreferences.clearProfileData()
+                kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    workoutDao.deleteWorkoutSetsForUser(userId)
+                    workoutDao.deleteWorkoutsForUser(userId)
+                    routineDao.deleteRoutineExercisesForUser(userId)
+                    routineDao.deleteRoutinesForUser(userId)
+                }
+                onSuccess()
+            } catch (e: FirebaseAuthInvalidCredentialsException) {
+                onError("Wrong password. Please try again.")
+            } catch (e: Exception) {
+                onError(e.localizedMessage ?: "Failed to delete account.")
             }
-        } else {
-            onError("No authenticated user found.")
         }
     }
 }

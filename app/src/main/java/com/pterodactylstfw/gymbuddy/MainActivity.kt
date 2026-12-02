@@ -25,6 +25,7 @@ import com.pterodactylstfw.gymbuddy.data.AppDatabase
 import com.pterodactylstfw.gymbuddy.data.UserPreferences
 import com.pterodactylstfw.gymbuddy.navigation.BottomNavItem
 import com.pterodactylstfw.gymbuddy.navigation.BottomNavigationBar
+import com.pterodactylstfw.gymbuddy.ui.theme.DarkBackground
 import com.pterodactylstfw.gymbuddy.screens.*
 import com.pterodactylstfw.gymbuddy.ui.theme.GymBuddyTheme
 import com.pterodactylstfw.gymbuddy.viewmodel.*
@@ -145,6 +146,9 @@ class MainActivity : ComponentActivity() {
                 )
 
                 Scaffold(
+                    // intro/login/register au fundal intunecat propriu; evitam o dunga deschisa sub status bar
+                    containerColor = if (currentRoute in listOf("onboarding", "login", "register")) DarkBackground
+                        else MaterialTheme.colorScheme.background,
                     bottomBar = {
                         if (showBottomBar) {
                             BottomNavigationBar(navController = navController)

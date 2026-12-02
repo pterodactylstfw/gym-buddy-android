@@ -7,21 +7,22 @@ import androidx.compose.ui.graphics.vector.ImageVector
 
 sealed class BottomNavItem(
     val route: String,
+    val label: String,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 ) {
     // dashboard
-    object Dashboard : BottomNavItem("dashboard", Icons.Filled.Home, Icons.Outlined.Home)
+    object Dashboard : BottomNavItem("dashboard", "Home", Icons.Filled.Home, Icons.Outlined.Home)
 
     // statistici
-    object Stats : BottomNavItem("stats", Icons.Filled.BarChart, Icons.Outlined.BarChart)
+    object Stats : BottomNavItem("stats", "Stats", Icons.Filled.BarChart, Icons.Outlined.BarChart)
 
     // catalog exercitii
-    object Catalog : BottomNavItem("catalog", Icons.Filled.Search, Icons.Outlined.Search)
+    object Catalog : BottomNavItem("catalog", "Library", Icons.Filled.Search, Icons.Outlined.Search)
 
     // feed
-    object Social : BottomNavItem("social", Icons.Filled.Groups, Icons.Outlined.Groups)
+    object Social : BottomNavItem("social", "Friends", Icons.Filled.Groups, Icons.Outlined.Groups)
 
     // profil
-    object Profile : BottomNavItem("profile", Icons.Filled.Person, Icons.Outlined.Person)
+    object Profile : BottomNavItem("profile", "Profile", Icons.Filled.Person, Icons.Outlined.Person)
 }
